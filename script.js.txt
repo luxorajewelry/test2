@@ -1,0 +1,273 @@
+const menuBtn = document.getElementById("menuBtn");
+const nav = document.getElementById("nav");
+
+if (menuBtn && nav) {
+  menuBtn.addEventListener("click", () => nav.classList.toggle("open"));
+}
+
+/* COPY PROMO */
+function copyPromo() {
+  navigator.clipboard.writeText("LUXORA20");
+
+  const copyText = document.getElementById("copyText");
+
+  if (copyText) {
+    copyText.textContent = "Promo berhasil dicopy ♡";
+  }
+}
+
+/* FORM KONTAK */
+const form = document.getElementById("contactForm");
+
+if (form) {
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+
+    const name = document.getElementById("name").value;
+
+    document.getElementById(
+      "formMessage"
+    ).textContent = `Thank you, ${name}! Pesan kamu sudah diterima ♡`;
+
+    form.reset();
+  });
+}
+
+/* FILTER PRODUK */
+const filterButtons = document.querySelectorAll(".filter");
+const productCards = document.querySelectorAll(".product-grid .card");
+
+filterButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    filterButtons.forEach((btn) => btn.classList.remove("active-filter"));
+
+    button.classList.add("active-filter");
+
+    const filter = button.dataset.filter;
+
+    productCards.forEach((card) => {
+      const productType = card.querySelector(".product-type");
+      const type = productType ? productType.textContent : "";
+
+      card.classList.toggle(
+        "hidden",
+        filter !== "All" && !type.includes(filter)
+      );
+    });
+  });
+});
+
+/* KERANJANG */
+function getCart() {
+  return JSON.parse(localStorage.getItem("luxoraCart")) || [];
+}
+
+function saveCart(cart) {
+  localStorage.setItem("luxoraCart", JSON.stringify(cart));
+  updateCartCount();
+}
+
+function formatRupiah(number) {
+  return "Rp" + number.toLocaleString("id-ID");
+}
+
+function updateCartCount() {
+  const cart = getCart();
+
+  const totalQuantity = cart.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
+
+  document.querySelectorAll(".cart-count").forEach((count) => {
+    count.textContent = totalQuantity;
+  });
+}
+
+/* TAMBAHKAN MENU KERANJANG OTOMATIS */
+const navigationList = document.querySelector("#nav ul");
+
+if (navigationList && !document.querySelector(".cart-menu")) {
+  const cartMenu = document.createElement("li");
+
+  cartMenu.innerHTML = `
+    <a class="cart-menu" href="keranjang.html">
+      Keranjang (<span class="cart-count">0</span>)
+    </a>
+  `;
+
+  navigationList.appendChild(cartMenu);
+}
+
+/* TAMBAHKAN TOMBOL KE SETIAP KARTU PRODUK */
+document.querySelectorAll(".card").forEach((card) => {
+  const cardBody = card.querySelector(".card-body");
+  const productName = card.querySelector("h3");
+  const productPrice = card.querySelector("strong");
+  const productImage = card.querySelector("img");
+
+  if (
+    cardBody &&
+    productName &&
+    productPrice &&
+    productImage &&
+    !card.querySelector(".add-cart")
+  ) {
+    const button = document.createElement("button");
+
+    button.className = "add-cart";
+    button.textContent = "Tambah ke Keranjang";
+
+    button.addEventListener("click", () => {
+      const name = productName.textContent;
+      const price = Number(productPrice.textContent.replace(/\D/g, ""));
+      const image = productImage.getAttribute("src");
+
+      const cart = getCart();
+      const existingProduct = cart.find((item) => item.name === name);
+
+      if (existingProduct) {
+        existingProduct.quantity += 1;
+      } else {
+        cart.push({
+          name: name,
+          price: price,
+          image: image,
+          quantity: 1
+        });
+      }
+
+      saveCart(cart);
+
+      button.textContent = "Berhasil Ditambahkan ✓";
+
+      setTimeout(() => {
+        button.textContent = "Tambah ke Keranjang";
+      }, 1200);
+    });
+
+    cardBody.appendChild(button);
+  }
+});
+
+/* TAMPILKAN ISI KERANJANG */
+function renderCart() {
+  const cartItems = document.getElementById("cartItems");
+  const cartTotal = document.getElementById("cartTotal");
+
+  if (!cartItems || !cartTotal) return;
+
+  const cart = getCart();
+
+  if (cart.length === 0) {
+    cartItems.innerHTML = `
+      <div class="empty-cart">
+        <h2>Keranjang masih kosong</h2>
+        <p>Silakan pilih produk favoritmu terlebih dahulu.</p>
+        <a class="btn" href="produk.html">Lihat Produk</a>
+      </div>
+    `;
+
+    cartTotal.textContent = "Rp0";
+    return;
+  }
+
+  cartItems.innerHTML = cart
+    .map(
+      (item, index) => `
+        <article class="cart-item">
+          <img src="${item.image}" alt="${item.name}">
+
+          <div class="cart-info">
+            <h3>${item.name}</h3>
+            <p>${formatRupiah(item.price)}</p>
+
+            <div class="quantity-control">
+              <button onclick="changeQuantity(${index}, -1)">−</button>
+              <span>${item.quantity}</span>
+              <button onclick="changeQuantity(${index}, 1)">+</button>
+            </div>
+          </div>
+
+          <div class="cart-item-right">
+            <strong>${formatRupiah(item.price * item.quantity)}</strong>
+            <button class="remove-cart" onclick="removeItem(${index})">
+              Hapus
+            </button>
+          </div>
+        </article>
+      `
+    )
+    .join("");
+
+  const total = cart.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+
+  cartTotal.textContent = formatRupiah(total);
+}
+
+function changeQuantity(index, amount) {
+  const cart = getCart();
+
+  cart[index].quantity += amount;
+
+  if (cart[index].quantity <= 0) {
+    cart.splice(index, 1);
+  }
+
+  saveCart(cart);
+  renderCart();
+}
+
+function removeItem(index) {
+  const cart = getCart();
+
+  cart.splice(index, 1);
+
+  saveCart(cart);
+  renderCart();
+}
+
+/* CHECKOUT WHATSAPP */
+const checkoutButton = document.getElementById("checkoutButton");
+
+if (checkoutButton) {
+  checkoutButton.addEventListener("click", () => {
+    const cart = getCart();
+
+    if (cart.length === 0) {
+      alert("Keranjang masih kosong.");
+      return;
+    }
+
+    const total = cart.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0
+    );
+
+    let message = "Halo Luxora, saya ingin memesan:%0A%0A";
+
+    cart.forEach((item) => {
+      message += `• ${item.name}%0A`;
+      message += `  ${item.quantity} x ${formatRupiah(item.price)}%0A`;
+      message += `  Subtotal: ${formatRupiah(
+        item.price * item.quantity
+      )}%0A%0A`;
+    });
+
+    message += `Total: ${formatRupiah(total)}`;
+
+    /* GANTI DENGAN NOMOR WHATSAPP TOKOMU */
+    const whatsappNumber = "6281234567890";
+
+    window.open(
+      `https://wa.me/${whatsappNumber}?text=${message}`,
+      "_blank"
+    );
+  });
+}
+
+updateCartCount();
+renderCart();
